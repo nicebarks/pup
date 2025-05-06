@@ -24,6 +24,9 @@ proc lex {code} {
         # Is the current word a string?
         if {[string index $code $cursor] eq "\""} {
             set nextQuote [string first "\"" $code [expr $cursor + 1]]
+            if {$nextQuote == -1} {
+                error "unterminated string literal"
+            }
             set token [string range $code [expr $cursor + 1] [expr $nextQuote - 1]]
             lappend tokens [list $token literal]
             set cursor [expr 1 + $nextQuote]
@@ -77,7 +80,26 @@ proc stkPop {listvar elemvar} {
     set list [lassign $list elem]
 }
 
-set builtins {}
+
+proc quote {obj} {
+    if {[llength $obj] == 1} {
+        # Likely a literal, but could also be a singleton
+        if {[lindex $obj 0 1] ne ""} {
+            # Definitely a quotation... for now
+            return [list $obj "quot"]
+        } else {
+            # It's a literal
+            return [list $obj "literal"]
+        }
+    } else {
+        # Definitely a quotation
+        return [list $obj "quot"]
+    }
+}
+
+set builtins  {}
+set userWords {}
+
 proc builtin {name inputs outputs code} {
     global builtins
     dict set builtins $name name $name
@@ -86,54 +108,29 @@ proc builtin {name inputs outputs code} {
     dict set builtins $name code $code
 }
 
-# stack manip
-builtin "dup" {a} {b c} {
-    set b $a
-    set c $a
-}
-builtin "drop" {a} {} {}
-
-# arithmetic
-foreach op {+ - * /} {
-    builtin $op {lhs rhs} {result} "set result \[expr \$lhs $op \$rhs]"
-}
-
-# control flow
-builtin "if" {true false value} {} {
-    upvar stack stack
-    if $value {
-        interpretInner stack $true
-    } else {
-        interpretInner stack $false
-    }
-}
-
-builtin "times" {code times} {} {
-    upvar stack stack
-    for {set i 0} {$i < $times} {incr i} {
-        interpretInner stack $code
-    }
-}
-
-# etc.
-builtin "nl" {}  {} { puts "" }
-builtin "."  {a} {} { puts -nonewline $a }
+source ./pup/builtins.tcl
 
 proc dispatch {varName word} {
     upvar $varName stack
-    global builtins
+    global builtins userWords
 
     if [dict exists $builtins $word] {
         set builtin [dict get $builtins $word]
+        set inputs [dict get $builtin inputs]
 
-        foreach input [lreverse [dict get $builtin inputs]] {
+        foreach input [lreverse $inputs] {
             stkPop stack $input
         }
 
         if {[dict get $builtin outputs] ne {}} {
-            set upvalues {upvar}
+            set upvalues {}
             foreach output [dict get $builtin outputs] {
-                lappend upvalues $output $output
+                if {[lsearch $inputs $output] == -1} {
+                    lappend upvalues $output $output
+                }
+            }
+            if {[llength $upvalues] != 0} {
+                set upvalues [linsert $upvalues 0 "upvar"]
             }
             eval $upvalues ";" [dict get $builtin code]
             foreach output [dict get $builtin outputs] {
@@ -141,6 +138,13 @@ proc dispatch {varName word} {
             }
         } else {
             eval [dict get $builtin code]
+        }
+    } elseif [dict exists $userWords $word] {
+        set word [dict get $userWords $word]
+        if {[dict get $word kind] eq "word"} {
+            interpretInner stack [dict get $word value]
+        } elseif {[dict get $word kind] eq "variable"} {
+            stkPush stack [dict get $word value]
         }
     } else {
         puts "`$word' undefined"
@@ -165,4 +169,3 @@ proc interpret {varName code} {
     upvar $varName stack
     interpretInner stack [lex $code]
 }
-

@@ -2,18 +2,23 @@
 package require tclreadline
 source ./pup.tcl
 
-puts "Press Control-D to exit. "
+puts "Welcome to the Pup REPL!"
+puts "Press Control-D to exit."
 tclreadline::readline eofchar {exit}
 
 set stack {}
 
 while 1 {
-    set code [tclreadline::readline read ": "]
-    set tokens [lex $code]
-    interpretInner stack $tokens
+    set prompt "\[[llength $stack]]> "
+    set code [tclreadline::readline read $prompt]
 
-    set final [lindex $tokens end]
-    if {[lindex $final 0] eq "." && [lindex $final 1] eq "word"} {
-        puts {}
+    if {[string range $code 0 1] ne ";;"} {
+        set tokens [lex $code]
+        interpretInner stack $tokens
+
+        set final [lindex $tokens end]
+        if {[lindex $final 0] eq "." && [lindex $final 1] eq "word"} {
+            puts {}
+        }
     }
 }
