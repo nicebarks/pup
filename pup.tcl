@@ -1,4 +1,4 @@
-#!/usr/bin/env tclsh8
+# Works with both Tcl 8.6 and Tcl 9.0
 
 proc lex {code} {
     set tokens {}
@@ -6,7 +6,7 @@ proc lex {code} {
     set cursor 0
     set len [expr [string length $code] - 1]
 
-    while {$cursor < $len} {
+    while {$cursor <= $len} {
         # If the cursor is at a whitespace character, advance to the next
         # non-whitespace character.
         if [string is space [string index $code $cursor]] {
@@ -86,17 +86,19 @@ proc builtin {name inputs outputs code} {
     dict set builtins $name code $code
 }
 
+# stack manip
 builtin "dup" {a} {b c} {
     set b $a
     set c $a
 }
 builtin "drop" {a} {} {}
-builtin "nl" {} {} { puts "" }
-builtin "."  {a} {} { puts -nonewline $a }
+
+# arithmetic
 foreach op {+ - * /} {
     builtin $op {lhs rhs} {result} "set result \[expr \$lhs $op \$rhs]"
 }
 
+# control flow
 builtin "if" {true false value} {} {
     upvar stack stack
     if $value {
@@ -105,6 +107,17 @@ builtin "if" {true false value} {} {
         interpretInner stack $false
     }
 }
+
+builtin "times" {code times} {} {
+    upvar stack stack
+    for {set i 0} {$i < $times} {incr i} {
+        interpretInner stack $code
+    }
+}
+
+# etc.
+builtin "nl" {}  {} { puts "" }
+builtin "."  {a} {} { puts -nonewline $a }
 
 proc dispatch {varName word} {
     upvar $varName stack
@@ -129,6 +142,8 @@ proc dispatch {varName word} {
         } else {
             eval [dict get $builtin code]
         }
+    } else {
+        puts "`$word' undefined"
     }
 }
 
@@ -151,13 +166,3 @@ proc interpret {varName code} {
     interpretInner stack [lex $code]
 }
 
-# sqlite3 db ":memory:"
-# initdb
-
-set stack {}
-
-interpret stack {
-    [ "The world still works!" . nl ]
-    [ "What the hell?" . nl ]
-    1 if
-}
