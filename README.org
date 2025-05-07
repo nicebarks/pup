@@ -4,7 +4,7 @@ a concatenative language inspired by Factor in Tcl
 
 #+begin_src sh
   $ make
-  $ ./pup-repl.tcl
+  $ ./pup
 #+end_src
 
-or use ~make repl~ to run without amalgamation
+or use ~make repl~ to run without amalgamating sources (useful if developing)
