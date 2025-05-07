@@ -34,7 +34,7 @@ builtin "set" {obj {name string}} {} {
 }
 
 ## NUMBER OPERATIONS
-foreach op {+ - / * == !=} {
+foreach op {+ - / * % && || == !=} {
     builtin $op {{a number} {b number}} {c} \
         "set c \[list \[expr \$a $op \$b\] {number}\]"
 }
@@ -53,8 +53,12 @@ builtin "call" {{quot quotation}} {} {
     interpret __stack $quot
 }
 
-builtin "curry" {obj {quot quotation}} {curried} {
-    set curried [list [linsert $quot 0 $obj] "quotation"]
+builtin "curry" {obj {quot quotation}} {curry} {
+    set curry [list [linsert $quot 0 $obj] "quotation"]
+}
+
+builtin "compose" {{quot1 quotation} {quot2 quotation}} {compose} {
+    set compose [list [list {*}$quot1 {*}$quot2] "quotation"]
 }
 
 ## COMBINATORS
@@ -176,6 +180,40 @@ builtin "2tri*" {u v w x y z {p quotation} {q quotation} {r quotation}} {} {
     push __stack $y
     push __stack $z
     interpret __stack $r
+}
+
+builtin "bi@" {x y {quot quotation}} {} {
+    push __stack $x
+    interpret __stack $quot
+    push __stack $y
+    interpret __stack $quot
+}
+builtin "2bi@" {w x y z {quot quotation}} {} {
+    push __stack $w
+    push __stack $x
+    interpret __stack $quot
+    push __stack $y
+    push __stack $z
+    interpret __stack $quot
+}
+
+builtin "tri@" {x y z {quot quotation}} {} {
+    push __stack $x
+    interpret __stack $quot
+    push __stack $y
+    interpret __stack $quot
+    push __stack $z
+    interpret __stack $quot
+}
+builtin "2tri@" {u v w x y z {quot quotation}} {} {
+    push __stack $u
+    push __stack $v
+    push __stack $w
+    interpret __stack $quot
+    push __stack $x
+    push __stack $y
+    push __stack $z
+    interpret __stack $quot
 }
 
 ## CONTROL FLOW
