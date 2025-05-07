@@ -1,0 +1,4 @@
+- [x] looping over quotations
+- [ ] strings with escape sequences
+  - need to read strings character by character like i do with
+    quotations and comments

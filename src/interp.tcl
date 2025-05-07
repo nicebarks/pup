@@ -1,5 +1,12 @@
-source builtins.tcl
-source lexer.tcl
+## BUILT-IN WORDS
+set builtins {}
+proc builtin {name inputs outputs code} {
+    global builtins
+    dict set builtins $name name $name
+    dict set builtins $name inputs $inputs
+    dict set builtins $name outputs $outputs
+    dict set builtins $name code $code
+}
 
 ## VALUE WRAPPING
 proc typeof {obj} {
@@ -8,9 +15,29 @@ proc typeof {obj} {
 proc valueof {obj} {
     lindex $obj 0
 }
+proc istype {obj type} {
+    set objtype [typeof $obj]
+    switch $type {
+        boolean { expr 1 }
+        default { expr {$objtype eq $type} }
+    }
+}
+proc truthy {obj} {
+    if {[typeof $obj] eq "f"} {
+        return 0
+    } else {
+        return 1
+    }
+}
 proc pp {obj {newline {}}} {
     set value [valueof $obj]
     switch [typeof $obj] {
+        t {
+            puts {*}$newline "t"
+        }
+        f {
+            puts {*}$newline "f"
+        }
         word {
             puts {*}$newline $value
         }
@@ -48,6 +75,8 @@ proc pop {listvar elemvar} {
 }
 
 ## INTERPRETER
+source lexer.tcl
+
 proc dispatch {__varName __word} {
     # Everything is prefixed with two underscores to avoid name clashing with
     # the built-in's arguments, since they run in the same scope and everything.
@@ -70,11 +99,15 @@ proc dispatch {__varName __word} {
             set __varname [lindex $__input 0]
             pop __stack $__varname
             set __expected [lindex $__input 1]
-            set __actual [typeof [set [lindex $__input 0]]]
-            if {$__actual ne $__expected} {
-                error "$__word: expected $__expected for argument `[lindex $__input 0]', got $__actual"
+            set __actual [typeof [set $__varname]]
+            if {![istype [set $__varname] $__expected]} {
+                error "$__word: expected $__expected for argument `$__varname', got $__actual"
             }
-            set $__varname [lindex [set $__varname] 0]
+            if {$__expected eq "boolean"} {
+                set $__varname [truthy [set $__varname]]
+            } else {
+                set $__varname [lindex [set $__varname] 0]
+            }
         } else {
             pop __stack $__input
         }
@@ -132,3 +165,6 @@ proc interpret {stackVar tokens} {
         }
     }
 }
+
+## BUILT-IN DEFINITIONS
+source builtins.tcl

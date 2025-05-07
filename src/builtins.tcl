@@ -1,13 +1,3 @@
-## BUILT-IN WORDS
-set builtins {}
-proc builtin {name inputs outputs code} {
-    global builtins
-    dict set builtins $name name $name
-    dict set builtins $name inputs $inputs
-    dict set builtins $name outputs $outputs
-    dict set builtins $name code $code
-}
-
 ## STACK MANIPULATION
 builtin "dup" {a} {a a} {}
 builtin "drop" {a} {} {}
@@ -28,6 +18,11 @@ builtin "3swap" {a b c d e f} {d e f a b c} {}
 builtin "3bury" {a b c d e f g h i} {g h i a b c d e f} {}
 builtin "3unbury" {a b c d e f g h i} {d e f g h i a b c} {}
 
+builtin "clearstack" {} {} {set __stack {}} 
+
+builtin "t" {} {t} {set t {{} t}}
+builtin "f" {} {f} {set f {{} f}}
+
 ## USER DICTIONARY
 builtin "define" {{obj quotation} {name string}} {} {
     global dictionary
@@ -44,9 +39,59 @@ builtin "set" {obj {name string}} {} {
 }
 
 ## NUMBER OPERATIONS
-foreach op {+ - / * % && || == !=} {
-    builtin $op {{a number} {b number}} {c} \
+foreach op {+ - / * %} name {+ - / * mod} {
+    builtin $name {{a number} {b number}} {c} \
         "set c \[list \[expr \$a $op \$b\] {number}\]"
+}
+
+## BOOLEAN OPERATIONS
+foreach op {&& ||} name {and or} {
+    builtin $name {{a boolean} {b boolean}} {c} \
+        "if {\$a $op \$b} {set c {{} t}} else {set c {{} f}}"
+}
+
+builtin "not" {{a boolean}} {b} {
+    if {$a} {
+        set b {{} f}
+    } else {
+        set b {{} t}
+    }
+}
+
+builtin "==" {a b} {c} {
+    if {[typeof $a] ne [typeof $b]} {
+        set c {{} f}
+    } else {
+        set vala [valueof $a]
+        set valb [valueof $b]
+        switch [typeof $a] {
+            number  {set c [expr {$vala == $valb}]}
+            default {set c [expr {$vala eq $valb}]}
+        }
+        if {$c} {
+            set c {{} t}
+        } else {
+            set c {{} f}
+        }
+    }
+}
+
+builtin "!=" {a b} {c} {
+    if {[typeof $a] ne [typeof $b]} {
+        set c {{} t}
+    } else {
+        set vala [valueof $a]
+        set valb [valueof $b]
+        switch [typeof $a] {
+            number  {set c [expr {$vala != $valb}]}
+            default {set c [expr {$vala ne $valb}]}
+        }
+        if {$c} {
+            set c {{} t}
+        } else {
+            set c {{} f}
+        }
+    }
 }
 
 ## WORD OPERATIONS
@@ -54,14 +99,14 @@ builtin "execute" {{word word}} {} {
     dispatch __stack $word
 }
 
-builtin ">quotation" {{word word}} {quot} {
-    set quot [list [list [list $word "word"]] "quotation"]
-}
-
 ## QUOTATION OPERATIONS
 builtin "call" {{quot quotation}} {} {
     interpret __stack $quot
 }
+
+builtin "1quotation" {a} {quot} {
+    set quot [list [list $a] "quotation"]
+}   
 
 builtin "curry" {obj {quot quotation}} {curry} {
     set curry [list [linsert $quot 0 $obj] "quotation"]
@@ -69,6 +114,24 @@ builtin "curry" {obj {quot quotation}} {curry} {
 
 builtin "compose" {{quot1 quotation} {quot2 quotation}} {compose} {
     set compose [list [list {*}$quot1 {*}$quot2] "quotation"]
+}
+
+## QUOTATIONS AS LISTS
+builtin "append" {{a quotation} {b quotation}} {c} {
+    set c [list [list {*}$a {*}$b] "quotation"]
+}
+builtin "nth" {{i number} {v quotation}} {o} {
+    if {$i > [llength $v]} {
+        error "sequence index out of bounds"
+    }
+    set o [lindex $v $i]
+}
+builtin "?nth" {{i number} {v quotation}} {o} {
+    if {$i > [llength $v]} {
+        set o {{} f}
+    } else {
+        set o [lindex $v $i]
+    }
 }
 
 ## COMBINATORS
@@ -234,17 +297,32 @@ builtin "if" {{true quotation} {false quotation} {bool number}} {} {
         interpret __stack $false
     }
 }
+builtin "each" {{lst quotation} {quot quotation}} {} {
+    foreach obj $lst {
+        push __stack $obj
+        interpret __stack $quot
+    }
+}
+builtin "each-index" {{lst quotation} {quot quotation}} {} {
+    for {set i 0} {$i < [llength $lst]} {incr i} {
+        push __stack [lindex $lst $i]
+        push __stack [list $i "number"]
+        interpret __stack $quot
+    }
+}
 builtin "times" {{quot quotation} {times number}} {} {
     for {set i 0} {$i < $times} {incr i} {
         interpret __stack $quot
     }
 }
-builtin "indexed-times" {{quot quotation} {times number}} {} {
+builtin "each-integer" {{quot quotation} {times number}} {} {
     for {set i 0} {$i < $times} {incr i} {
         push __stack [list $i "number"]
         interpret __stack $quot
     }
 }
+
+# TODO: map, filter, etc.
 
 ## I/O
 builtin "type" {{s string}} {} {
@@ -267,11 +345,19 @@ builtin ".s" {} {} {
 builtin ".words" {} {} {
     global builtins
     global dictionary
+    puts -nonewline "builtins: "
     dict for {k _} $builtins {
         puts -nonewline "$k "
     }
+    puts ""
+    puts -nonewline "user defined words: "
     dict for {k _} $dictionary {
         puts -nonewline "$k "
     }
     puts ""
+}
+
+## Dangerous!
+builtin "tcl" {{code string}} {} {
+    eval $code
 }

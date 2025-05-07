@@ -5,6 +5,13 @@ proc scanreference {} {
     list [lindex $token 0] "word" "quoted"
 }
 
+proc scanquote {} {
+    upvar code code cursor cursor len len
+    incr cursor 1
+    set token [scanword]
+    list [lindex $token 0] "string"
+}
+
 proc scanstring {} {
     upvar code code cursor cursor
     set nextquote [string first "\"" $code [expr $cursor + 1]]
@@ -38,11 +45,12 @@ proc scanquotation {} {
     set nesting 0
 
     while 1 {
+        set chr [string index $code $cursor]; # 
         if {$cursor > $len} {
             error "unterminated quotation"
-        } elseif {[string index $code $cursor] eq "\["} {
+        } elseif {$chr eq "\["} {
             incr nesting 1
-        } elseif {[string index $code $cursor] eq "]"} {
+        } elseif {$chr eq "\]"} {
             incr nesting -1
             if {$nesting == 0} {
                 break
@@ -55,6 +63,29 @@ proc scanquotation {} {
     set token [string range $code $start [expr $cursor - 1]]
     incr cursor 1
     list [lex $token] "quotation"
+}
+
+proc scancomment {} {
+    upvar code code cursor cursor len len
+    set start [expr $cursor + 1]
+    set nesting 0
+
+    while 1 {
+        set chr [string index $code $cursor]
+        if {$cursor > $len} {
+            error "unterminated comment"
+        } elseif {$chr eq "("} {
+            incr nesting 1
+        } elseif {$chr eq ")"} {
+            incr nesting -1
+            if {$nesting == 0} {
+                break
+            }
+        }
+        incr cursor 1
+    }
+    incr cursor 1
+    return ""
 }
 
 proc lex {code} {
@@ -77,11 +108,16 @@ proc lex {code} {
         }
         set scanner scanword
         switch [string index $code $cursor] {
+            "("  {set scanner scancomment}
             "\"" {set scanner scanstring}
             "\[" {set scanner scanquotation}
             "\\" {set scanner scanreference}
+            "\'" {set scanner scanquote}
         }
-        lappend tokens [$scanner]
+        set token [$scanner]
+        if {$token ne ""} {
+            lappend tokens $token
+        }
     }
 
     return $tokens
