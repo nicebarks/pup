@@ -60,6 +60,123 @@ builtin "curry" {obj {quot quotation}} {curried} {
 ## COMBINATORS
 builtin "dip" {x {quot quotation}} {x} \
     [dict get $builtins call code]
+builtin "2dip" {x y {quot quotation}} {x y} \
+    [dict get $builtins call code]
+builtin "3dip" {x y z {quot quotation}} {x y z} \
+    [dict get $builtins call code]
+builtin "4dip" {w x y z {quot quotation}} {w x y z} \
+    [dict get $builtins call code]
+
+builtin "keep" {x {quot quotation}} {x} {
+    push __stack $x
+    interpret __stack $quot
+}
+builtin "2keep" {x y {quot quotation}} {x y} {
+    push __stack $x
+    push __stack $y
+    interpret __stack $quot
+}
+
+builtin "3keep" {x y z {quot quotation}} {x y z} {
+    push __stack $x
+    push __stack $y
+    push __stack $z
+    interpret __stack $quot
+}
+
+builtin "bi" {x {p quotation} {q quotation}} {} {
+    push __stack $x
+    interpret __stack $p
+    push __stack $x
+    interpret __stack $q
+}
+builtin "2bi" {x y {p quotation} {q quotation}} {} {
+    push __stack $x
+    push __stack $y
+    interpret __stack $p
+    push __stack $x
+    push __stack $y
+    interpret __stack $q    
+}
+builtin "3bi" {x y z {p quotation} {q quotation}} {} {
+    push __stack $x
+    push __stack $y
+    push __stack $z
+    interpret __stack $p
+    push __stack $x
+    push __stack $y
+    push __stack $z
+    interpret __stack $q    
+}
+
+builtin "tri" {x {p quotation} {q quotation} {r quotation}} {} {
+    push __stack $x
+    interpret __stack $p
+    push __stack $x
+    interpret __stack $q
+    push __stack $x
+    interpret __stack $r
+}
+builtin "2tri" {x y {p quotation} {q quotation} {r quotation}} {} {
+    push __stack $x
+    push __stack $y
+    interpret __stack $p
+    push __stack $x
+    push __stack $y
+    interpret __stack $q
+    push __stack $x
+    push __stack $y
+    interpret __stack $r
+}
+builtin "3tri" {x y z {p quotation} {q quotation} {r quotation}} {} {
+    push __stack $x
+    push __stack $y
+    push __stack $z
+    interpret __stack $p
+    push __stack $x
+    push __stack $y
+    push __stack $z
+    interpret __stack $q
+    push __stack $x
+    push __stack $y
+    push __stack $z
+    interpret __stack $r
+}
+
+builtin "bi*" {x y {p quotation} {q quotation}} {} {
+    push __stack $x
+    interpret __stack $p
+    push __stack $y
+    interpret __stack $q
+}
+builtin "2bi*" {w x y z {p quotation} {q quotation}} {} {
+    push __stack $w
+    push __stack $x
+    interpret __stack $p
+    push __stack $y
+    push __stack $z
+    interpret __stack $q
+}
+
+builtin "tri*" {x y z {p quotation} {q quotation} {r quotation}} {} {
+    push __stack $x
+    interpret __stack $p
+    push __stack $y
+    interpret __stack $q
+    push __stack $z
+    interpret __stack $r
+}
+builtin "2tri*" {u v w x y z {p quotation} {q quotation} {r quotation}} {} {
+    push __stack $u
+    push __stack $v
+    interpret __stack $p
+    push __stack $w
+    push __stack $x
+    interpret __stack $q
+    push __stack $y
+    push __stack $z
+    interpret __stack $r
+}
 
 ## CONTROL FLOW
 builtin "if" {{true quotation} {false quotation} {bool number}} {} {
@@ -98,4 +215,15 @@ builtin ".s" {} {} {
         puts -nonewline " "
     }
     puts ">"
+}
+builtin ".words" {} {} {
+    global builtins
+    global dictionary
+    dict for {k _} $builtins {
+        puts -nonewline "$k "
+    }
+    dict for {k _} $dictionary {
+        puts -nonewline "$k "
+    }
+    puts ""
 }
