@@ -1,105 +1,44 @@
-# Works with both Tcl 8.6 and Tcl 9.0
+#!/usr/bin/env tclsh
 
-proc lex {code} {
-    set tokens {}
-    set nextstr 0
-    set cursor 0
-    set len [expr [string length $code] - 1]
+# Let's try this again!
 
-    while {$cursor <= $len} {
-        # If the cursor is at a whitespace character, advance to the next
-        # non-whitespace character.
-        if [string is space [string index $code $cursor]] {
-            set matches [regexp -inline -indices -start $cursor {[ \t\r\n]+} $code]
-            if [set matchCount [llength $matches]] {
-                set end [lindex $matches [expr $matchCount - 1] 1]
-                if {$end == $len} {
-                    break
-                } else {
-                    set cursor [expr $end + 1]
-                }
-            }
+## VALUE WRAPPING
+proc typeof {obj} {
+    lindex $obj 1
+}
+proc valueof {obj} {
+    lindex $obj 0
+}
+proc pp {obj {newline {}}} {
+    set value [valueof $obj]
+    switch [typeof $obj] {
+        word {
+            puts {*}$newline $value
         }
-
-        # Is the current word a string?
-        if {[string index $code $cursor] eq "\""} {
-            set nextQuote [string first "\"" $code [expr $cursor + 1]]
-            if {$nextQuote == -1} {
-                error "unterminated string literal"
+        string {
+            puts -nonewline "\""
+            puts -nonewline $value
+            puts {*}$newline "\""
+        }
+        number {
+            puts {*}$newline $value
+        }
+        quotation {
+            puts -nonewline "\["
+            foreach obj $value {
+                puts -nonewline " "
+                pp $obj -nonewline
             }
-            set token [string range $code [expr $cursor + 1] [expr $nextQuote - 1]]
-            lappend tokens [list $token literal]
-            set cursor [expr 1 + $nextQuote]
-        } elseif {[string index $code $cursor] eq "\["} {
-            # This one is slightly more complicated as quotations can be nested
-            # so it goes character by character.
-            set start [expr $cursor + 1]
-            set nesting 0
-            while 1 {
-                if {$cursor > $len} {
-                    error "unterminated quotation"
-                } elseif {[string index $code $cursor] eq "\["} {
-                    incr nesting 1
-                } elseif {[string index $code $cursor] eq "]"} {
-                    incr nesting -1
-                    if {$nesting == 0} {
-                        break
-                    }
-                }
-                incr cursor 1
-            }
-            # Recursive yay!! :D
-            lappend tokens [list [lex [string range $code $start [expr $cursor - 1]]] quot]
-            incr cursor
-        } else {
-            set nextWs [expr $len + 1]; # Just big and greedy
-            set matches [regexp -inline -indices -start $cursor {[ \t\r\n]+} $code]
-            if [llength $matches] {
-                set nextWs [lindex $matches 0 0]
-            }
-            set token [string range $code $cursor [expr $nextWs - 1]]
-            set kind word
-            if [string is double $token] {
-                set kind literal
-            }
-            lappend tokens [list $token $kind]
-            set cursor [expr $nextWs + 1]
+            puts {*}$newline " \]"
         }
     }
-
-    return $tokens
 }
 
-proc stkPush {listvar elem} {
-    upvar 1 $listvar list
-    set list [concat [list $elem] $list]
-}
+## USER DICTIONARY
+set dictionary {}
 
-proc stkPop {listvar elemvar} {
-    upvar 1 $listvar list $elemvar elem
-    set list [lassign $list elem]
-}
-
-
-proc quote {obj} {
-    if {[llength $obj] == 1} {
-        # Likely a literal, but could also be a singleton
-        if {[lindex $obj 0 1] ne ""} {
-            # Definitely a quotation... for now
-            return [list $obj "quot"]
-        } else {
-            # It's a literal
-            return [list $obj "literal"]
-        }
-    } else {
-        # Definitely a quotation
-        return [list $obj "quot"]
-    }
-}
-
-set builtins  {}
-set userWords {}
-
+## BUILT-IN WORDS
+set builtins {}
 proc builtin {name inputs outputs code} {
     global builtins
     dict set builtins $name name $name
@@ -107,65 +46,117 @@ proc builtin {name inputs outputs code} {
     dict set builtins $name outputs $outputs
     dict set builtins $name code $code
 }
+source builtins.tcl
 
-source ./pup/builtins.tcl
+## STACK
+proc push {listvar elem} {
+    upvar 1 $listvar list
+    set list [concat [list $elem] $list]
+}
 
-proc dispatch {varName word} {
-    upvar $varName stack
-    global builtins userWords
+proc pop {listvar elemvar} {
+    upvar 1 $listvar list $elemvar elem
+    set list [lassign $list elem]
+}
 
-    if [dict exists $builtins $word] {
-        set builtin [dict get $builtins $word]
-        set inputs [dict get $builtin inputs]
+## INTERPRETER
+source lexer.tcl
 
-        foreach input [lreverse $inputs] {
-            stkPop stack $input
-        }
+proc dispatch {__varName __word} {
+    # Everything is prefixed with two underscores to avoid name clashing with
+    # the built-in's arguments, since they run in the same scope and everything.
 
-        if {[dict get $builtin outputs] ne {}} {
-            set upvalues {}
-            foreach output [dict get $builtin outputs] {
-                if {[lsearch $inputs $output] == -1} {
-                    lappend upvalues $output $output
-                }
+    upvar $__varName __stack
+    upvar #1 builtins __builtins
+
+    set __builtin [dict get $__builtins $__word]
+    set __inputs  [dict get $__builtin inputs]
+    set __outputs [dict get $__builtin outputs]
+    set __code    [dict get $__builtin code]
+
+    if {[llength $__stack] < [llength $__inputs]} {
+        error "stack overflow"
+    }
+
+    # Handle input values
+    foreach __input [lreverse $__inputs] {
+        if {[llength $__input] == 2} {
+            set __varname [lindex $__input 0]
+            pop __stack $__varname
+            set __expected [lindex $__input 1]
+            set __actual [typeof [set [lindex $__input 0]]]
+            if {$__actual ne $__expected} {
+                error "$__word: expected $__expected for argument `[lindex $__input 0]', got $__actual"
             }
-            if {[llength $upvalues] != 0} {
-                set upvalues [linsert $upvalues 0 "upvar"]
-            }
-            eval $upvalues ";" [dict get $builtin code]
-            foreach output [dict get $builtin outputs] {
-                stkPush stack [set $output]
-            }
+            set $__varname [lindex [set $__varname] 0]
         } else {
-            eval [dict get $builtin code]
+            pop __stack $__input
         }
-    } elseif [dict exists $userWords $word] {
-        set word [dict get $userWords $word]
-        if {[dict get $word kind] eq "word"} {
-            interpretInner stack [dict get $word value]
-        } elseif {[dict get $word kind] eq "variable"} {
-            stkPush stack [dict get $word value]
+    }
+
+    # Handle output values
+    set __upvalues {}
+    foreach __output $__outputs {
+        if {[lsearch $__inputs $__output] == -1} {
+            lappend __upvalues $__output $__output
         }
-    } else {
-        puts "`$word' undefined"
+    }
+    if {[llength $__upvalues]} {
+        set __upvalues [linsert $__upvalues 0 "upvar"]
+    }
+
+    eval $__upvalues ";" $__code
+
+    foreach __output $__outputs {
+        push __stack [set $__output]
     }
 }
 
-proc interpretInner {varName tokens} {
-    upvar $varName stack
+proc interpret {stackVar tokens} {
+    upvar $stackVar stack
+    global builtins dictionary
+
     foreach token $tokens {
         set lexeme [lindex $token 0]
-        set kind [lindex $token 1]
+        set kind   [lindex $token 1]
+        set quoted [lindex $token 2]
 
-        if {$kind eq "literal" || $kind eq "quot"} {
-            stkPush stack $lexeme
-        } elseif {$kind eq "word"} {
-            dispatch stack $lexeme
+        if {$quoted eq "quoted"} {
+            push stack [lrange $token 0 1]
+        } else {
+            switch $kind {
+                word {
+                    if {[dict exists $builtins $lexeme]} {
+                        dispatch stack $lexeme
+                    } elseif {[dict exists $dictionary $lexeme]} {
+                        set value [dict get $dictionary $lexeme value]
+                        if {[dict get $dictionary $lexeme callable]} {
+                            interpret stack $value
+                        } else {
+                            push stack $value
+                        }
+                    } else {
+                        puts "? $lexeme"
+                    }
+                }
+                default {
+                    push stack $token
+                }
+            }
         }
     }
 }
 
-proc interpret {varName code} {
-    upvar $varName stack
-    interpretInner stack [lex $code]
+## REPL:
+package require tclreadline
+puts "the pup is here! :o3"
+puts "(press Control-D to say goodbye to it.)\n"
+
+tclreadline::readline eofchar {exit}
+
+set stack {}
+while 1 {
+    set prompt "\[[llength $stack]\]> "
+    set code [tclreadline::readline read $prompt]
+    interpret stack [lex $code]
 }
