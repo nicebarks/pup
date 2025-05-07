@@ -14,8 +14,12 @@ if {$argc >= 1} {
     close $fp
 } else {
     package require tclreadline
+    tclreadline::readline initialize ""
     tclreadline::readline eofchar {exit}
-
+    tclreadline::readline historyexpansion 0
+    tclreadline::readline builtincompleter 0
+    tclreadline::readline customcompleter pup_complete
+    
     puts "the pup is here! :o3"
     puts "(press Control-D to say goodbye to it.)\n"
 

@@ -39,9 +39,13 @@ builtin "set" {obj {name string}} {} {
 }
 
 ## NUMBER OPERATIONS
-foreach op {+ - / * %} name {+ - / * mod} {
+foreach op {+ - / * % >> << & | ^} name {+ - / * mod >> << bitand bitor bitxor} {
     builtin $name {{a number} {b number}} {c} \
-        "set c \[list \[expr \$a $op \$b\] {number}\]"
+        "set c \[list \[ expr { \$a $op \$b } \] {number}\]"
+}
+
+builtin "bitnot" {{a number}} {b} {
+    set b [list [expr {~$a}] {number}]
 }
 
 ## BOOLEAN OPERATIONS
@@ -56,6 +60,25 @@ builtin "not" {{a boolean}} {b} {
     } else {
         set b {{} t}
     }
+}
+
+foreach op {== != < > <= >=} strop {eq ne lt gt le ge} tm {ne eq ne ne ne ne} {
+    builtin $op {a b} {c} \
+        "if {\[typeof \$a\] $tm \[typeof \$b\]} {
+             set c {{} f}
+         } else {
+             set vala \[valueof \$a\]
+             set valb \[valueof \$b\]
+             switch \[typeof \$a\] {
+                 number  {set c \[expr {\$vala $op \$valb}\]}
+                 default {set c \[expr {\$vala $strop \$valb}\]}
+             }
+             if {\$c} {
+                 set c {{} t}
+             } else {
+                 set c {{} f}
+             }
+         }"
 }
 
 builtin "==" {a b} {c} {
