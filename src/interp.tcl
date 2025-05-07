@@ -1,6 +1,5 @@
-#!/usr/bin/env tclsh
-
-# Let's try this again!
+source builtins.tcl
+source lexer.tcl
 
 ## VALUE WRAPPING
 proc typeof {obj} {
@@ -37,17 +36,6 @@ proc pp {obj {newline {}}} {
 ## USER DICTIONARY
 set dictionary {}
 
-## BUILT-IN WORDS
-set builtins {}
-proc builtin {name inputs outputs code} {
-    global builtins
-    dict set builtins $name name $name
-    dict set builtins $name inputs $inputs
-    dict set builtins $name outputs $outputs
-    dict set builtins $name code $code
-}
-source builtins.tcl
-
 ## STACK
 proc push {listvar elem} {
     upvar 1 $listvar list
@@ -60,8 +48,6 @@ proc pop {listvar elemvar} {
 }
 
 ## INTERPRETER
-source lexer.tcl
-
 proc dispatch {__varName __word} {
     # Everything is prefixed with two underscores to avoid name clashing with
     # the built-in's arguments, since they run in the same scope and everything.
@@ -145,18 +131,4 @@ proc interpret {stackVar tokens} {
             }
         }
     }
-}
-
-## REPL:
-package require tclreadline
-puts "the pup is here! :o3"
-puts "(press Control-D to say goodbye to it.)\n"
-
-tclreadline::readline eofchar {exit}
-
-set stack {}
-while 1 {
-    set prompt "\[[llength $stack]\]> "
-    set code [tclreadline::readline read $prompt]
-    interpret stack [lex $code]
 }

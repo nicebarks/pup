@@ -1,3 +1,13 @@
+## BUILT-IN WORDS
+set builtins {}
+proc builtin {name inputs outputs code} {
+    global builtins
+    dict set builtins $name name $name
+    dict set builtins $name inputs $inputs
+    dict set builtins $name outputs $outputs
+    dict set builtins $name code $code
+}
+
 ## STACK MANIPULATION
 builtin "dup" {a} {a a} {}
 builtin "drop" {a} {} {}

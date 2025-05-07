@@ -1,3 +1,10 @@
 #+TITLE: pup!
 
 a concatenative language inspired by Factor in Tcl
+
+#+begin_src sh
+  $ make
+  $ ./pup-repl.tcl
+#+end_src
+
+or use ~make repl~ to run without amalgamation
