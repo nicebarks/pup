@@ -1,5 +1,14 @@
 proc escape {str} {
-    string map [list "\n" {\n} "\\" {\\} "\"" {\"}] $str
+    string map [list \
+        "\\" {\\} \
+        "\"" {\"} \
+        "\a" {\a} \
+        "\b" {\b} \
+        "\f" {\f} \
+        "\n" {\n} \
+        "\r" {\r} \
+        "\t" {\t} \
+        "\v" {\v}] $str
 }
 
 proc pp {obj {newline {}}} {

@@ -20,6 +20,11 @@ builtin "3unbury" {a b c d e f g h i} {d e f g h i a b c} {}
 
 builtin "clearstack" {} {} {set __stack {}} 
 
+builtin ">quotation" {{n number}} {q} {
+    set q [list [lreverse [lrange $__stack 0 $n]] "quotation"]
+    set __stack [lreplace $__stack 0 $n]
+}
+
 builtin "t" {} {t} {set t {{} t}}
 builtin "f" {} {f} {set f {{} f}}
 
@@ -120,6 +125,9 @@ builtin "!=" {a b} {c} {
 ## WORD OPERATIONS
 builtin "execute" {{word word}} {} {
     dispatch __stack $word
+}
+builtin ">word" {{s string}} {w} {
+    set w [list $s word]
 }
 
 ## QUOTATION OPERATIONS
@@ -358,12 +366,12 @@ builtin "." {obj} {} {
     pp $obj
 }
 builtin ".s" {} {} {
-    puts -nonewline "Stk: < "
+    puts -nonewline "Stk: "
     foreach obj [lreverse $__stack] {
         pp $obj -nonewline
         puts -nonewline " "
     }
-    puts ">"
+    puts ""
 }
 builtin ".words" {} {} {
     global builtins
@@ -373,14 +381,36 @@ builtin ".words" {} {} {
         puts -nonewline "$k "
     }
     puts ""
-    puts -nonewline "user defined words: "
-    dict for {k _} $dictionary {
-        puts -nonewline "$k "
+    if {$dictionary ne {}} {
+        puts -nonewline "user defined words: "
+        dict for {k _} $dictionary {
+            puts -nonewline "$k "
+        }
+        puts ""
     }
-    puts ""
 }
 
-## Dangerous!
+## etc.
+builtin "argv" {} {q} {
+    global argv
+    set args {}
+    foreach arg $argv {
+        lappend args [list $arg string]
+    }
+    set q [list $args quotation]
+}
+
+builtin "parse" {{s string}} {q} {
+    set lx [Lexer]
+    $lx scan $s
+    set res [$lx finish]
+    if {[llength $res] == 1} {
+        set q [lindex $res 0]
+    } else {
+        set q [list $res quotation]
+    }
+}
+ 
 builtin "tcl" {{code string}} {} {
     eval $code
 }

@@ -1,6 +1,16 @@
 #+TITLE: pup!
 
-a concatenative language inspired by Factor in Tcl
+a small concatenative language running on top of [[https://jim.tcl.tk/][the Jim Tcl interpreter]].
+
+** a note about engines
+previous commits were written primarily for the Tcl/Tk interpreter, with Jim
+being a supported engine, but this is no longer the case as of the commit that
+adds this message.
+
+the reason for moving to Jim as the only /supported/ engine is its smaller
+footprint, and features it adds to the language that are (or will be) used in
+the implementation of the language (a great example being garbage collection and
+lambdas.)
 
 #+begin_src sh
   $ make

@@ -47,8 +47,6 @@ proc pop {listvar elemvar} {
 }
 
 ## INTERPRETER
-source lexer.tcl
-
 proc dispatch {__varName __word} {
     # Everything is prefixed with two underscores to avoid name clashing with
     # the built-in's arguments, since they run in the same scope and everything.
@@ -106,37 +104,34 @@ proc dispatch {__varName __word} {
 proc interpret {stackVar tokens} {
     upvar $stackVar stack
     global builtins dictionary
-
+    
     foreach token $tokens {
         set lexeme [lindex $token 0]
         set kind   [lindex $token 1]
-        set quoted [lindex $token 2]
 
-        if {$quoted eq "quoted"} {
-            push stack [lrange $token 0 1]
-        } else {
-            switch $kind {
-                word {
-                    if {[dict exists $builtins $lexeme]} {
-                        dispatch stack $lexeme
-                    } elseif {[dict exists $dictionary $lexeme]} {
-                        set value [dict get $dictionary $lexeme value]
-                        if {[dict get $dictionary $lexeme callable]} {
-                            interpret stack $value
-                        } else {
-                            push stack $value
-                        }
+        switch $kind {
+            comment {
+                continue
+            }
+            word {
+                if {[dict exists $builtins $lexeme]} {
+                    dispatch stack $lexeme
+                } elseif {[dict exists $dictionary $lexeme]} {
+                    set value [dict get $dictionary $lexeme value]
+                    if {[dict get $dictionary $lexeme callable]} {
+                        interpret stack $value
                     } else {
-                        puts "? $lexeme"
+                        push stack $value
                     }
+                } else {
+                    puts "? $lexeme"
                 }
-                default {
-                    push stack $token
-                }
+            }
+            default {
+                push stack $token
             }
         }
     }
 }
 
-## BUILT-IN DEFINITIONS
 source builtins.tcl

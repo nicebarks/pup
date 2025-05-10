@@ -1,119 +1,49 @@
-proc scanreference {} {
-    upvar code code cursor cursor len len
-    incr cursor 1
-    set token [scanword]
-    list [lindex $token 0] "word" "quoted"
+package require oo
+
+class Lexer {
+    tokens {}
+    nesting 0
+    partial {}
+    complete {}
 }
 
-proc scanquote {} {
-    upvar code code cursor cursor len len
-    incr cursor 1
-    set token [scanword]
-    list [lindex $token 0] "string"
-}
-
-proc scanstring {} {
-    upvar code code cursor cursor len len
-    set final {}
-    incr cursor 1; # skip quote
-    while 1 {
-        if {$cursor > $len} {
-            error "unterminated string literal"
-        }
-        set chr [string index $code $cursor]
-        switch $chr {
-            "\\" {
-                incr cursor 1
-                switch [string index $code $cursor] {
-                    "\"" { lappend final "\"" }
-                    "\\" { lappend final "\\" }
-                    "n"  { lappend final "\n" }
-                }
-            }
-            "\""    {break}
-            default {lappend final $chr}
-        }
-        incr cursor 1
-    }
-    incr cursor 1
-    list [join $final ""] "string"
-}
-
-proc scanword {} {
-    upvar code code cursor cursor len len
-    set nextws [expr {$len + 1}]
-    set matches [regexp -inline -indices -start $cursor {[ \"\t\r\n\[\]]+} $code]
-    if {[llength $matches] > 0} {
-        set nextws [lindex $matches 0 0]
-    }
-    set token [string range $code $cursor [expr {$nextws - 1}]]
-    set kind "word"
-    if [string is double $token] {
-        set kind "number"
-    }
-    set cursor [expr {$nextws + 1}]
-    list $token $kind
-}
-
-proc scanquotation {} {
-    upvar code code cursor cursor len len
-    set start [expr {$cursor + 1}]
-    set nesting 0
-
-    while 1 {
-        set chr [string index $code $cursor]; # 
-        if {$cursor > $len} {
-            error "unterminated quotation"
-        } elseif {$chr eq "\["} {
-            incr nesting 1
-        } elseif {$chr eq "\]"} {
-            incr nesting -1
-            if {$nesting == 0} {
-                break
-            }
-        }
-
-        incr cursor 1
-    }
-
-    set token [string range $code $start [expr {$cursor - 1}]]
-    incr cursor 1
-    list [lex $token] "quotation"
-}
-
-proc scancomment {} {
-    upvar code code cursor cursor len len
-    set start [expr {$cursor + 1}]
-    set nesting 0
-
-    while 1 {
-        set chr [string index $code $cursor]
-        if {$cursor > $len} {
-            error "unterminated comment"
-        } elseif {$chr eq "("} {
-            incr nesting 1
-        } elseif {$chr eq ")"} {
-            incr nesting -1
-            if {$nesting == 0} {
-                break
-            }
-        }
-        incr cursor 1
-    }
-    incr cursor 1
-    return ""
-}
-
-proc lex {code} {
+Lexer method finish {} {
+    set tk $tokens
     set tokens {}
-    set quoted {}
-    set cursor 0
-    set len [expr {[string length $code] - 1}]
+    set nesting 0
+    set partial {}
+    set complete {}
+    return $tk
+}
 
+Lexer method scan {str} {
+    set cursor 0
+    set len [expr {[string length $str] - 1}]
+
+    if {$complete ne {}} {
+        set scanner {}
+        switch $complete {
+            "\[" {set scanner scanquotation}
+            "\"" {set scanner scanstring}
+            "\(" {set scanner scancomment}
+        }
+        set token [$self $scanner]
+        if {$token ne {}} {
+            lappend tokens $token
+        }
+        if {$complete ne {}} {
+            return $complete
+        }
+    }
+    
+    if {$cursor > $len} {
+        return $complete
+    }
+    
     while {$cursor <= $len} {
-        if [string is space [string index $code $cursor]] {
-            set matches [regexp -inline -indices -start $cursor {[ \t\r\n]+} $code]
-            if [set matchCount [llength $matches]] {
+        if {[string is space [string index $str $cursor]]} {
+            set matches [regexp -inline -indices -start $cursor {[ \t\r\n+]} $str]
+            if {[set matchCount [llength $matches]] != 0} {
                 set end [lindex $matches [expr {$matchCount - 1}] 1]
                 if {$end == $len} {
                     break
@@ -122,19 +52,161 @@ proc lex {code} {
                 }
             }
         }
+        set char [string index $str $cursor]
+        
         set scanner scanword
-        switch [string index $code $cursor] {
-            "("  {set scanner scancomment}
-            "\"" {set scanner scanstring}
-            "\[" {set scanner scanquotation}
-            "\\" {set scanner scanreference}
-            "\'" {set scanner scanquote}
+        switch -- $char {
+            "\(" {
+                incr cursor
+                set nesting 1
+                set scanner scancomment
+            }
+            "\"" {
+                incr cursor
+                set partial {}
+                set scanner scanstring
+            }
+            "\[" {
+                incr cursor
+                set partial {}
+                set nesting 1
+                set scanner scanquotation
+            }
         }
-        set token [$scanner]
-        if {$token ne ""} {
+
+        set token [$self $scanner]
+        if {$token ne {}} {
             lappend tokens $token
         }
     }
 
-    return $tokens
+    return $complete
+}
+
+# Scanners
+Lexer method scanword {} {
+    upvar 2 str str len len cursor cursor
+    
+    set nextws [expr {$len + 1}]
+    set matches [regexp -inline -indices -start $cursor {[ \"\t\r\n\[\]]+} $str]
+    if {[llength $matches] != 0} {
+        set nextws [lindex $matches 0 0]
+    }
+    set token [string range $str $cursor [expr {$nextws - 1}]]
+    set kind word
+    if {[string is double $token]} {
+        set kind number
+    }
+    set cursor [expr {$nextws + 1}]
+
+    if {$token eq {}} {
+        return {}
+    }
+    list $token $kind
+}
+
+Lexer method scanquotation {} {
+    upvar 2 str str len len cursor cursor
+    set start $cursor
+    while {1} {
+        set char [string index $str $cursor]
+        if {$cursor > $len} {
+            set complete "\["
+            append partial [string range $str $start [expr {$cursor - 1}]]
+            return {}
+        }
+        if {$char eq "\["} {
+            incr nesting
+        } elseif {$char eq "\]"} {
+            incr nesting -1
+            if {$nesting == 0} {
+                set complete {}
+                break
+            }
+        }
+        incr cursor
+    }
+
+    set token [string range $str $start [expr {[incr cursor] - 2}]]
+    if {$partial ne {}} {set token [join [list $partial $token] " "]}
+    
+    set l [[$self classname]]
+    $l scan "$token"
+    list [$l finish] quotation
+}
+
+Lexer method scanstring {} {
+    upvar 2 str str cursor cursor len len
+
+    set final {}
+    while {1} {
+        set char [string index $str $cursor]
+
+        if {$cursor > $len} {
+            set complete "\""
+            append partial [join $final ""]
+            return ""
+        }
+
+        switch -- $char {
+            "\\" {
+                switch -- [string index $str [incr cursor]] {
+                    "\\" { lappend final "\\" }
+                    "\"" { lappend final "\"" }
+                    "a"  { lappend final "\a" }
+                    "b"  { lappend final "\b" }
+                    "f"  { lappend final "\f" }
+                    "n"  { lappend final "\n" }
+                    "r"  { lappend final "\r" }
+                    "t"  { lappend final "\t" }
+                    "v"  { lappend final "\v" }
+                    default {error "unknown escape sequence '\\[string index $str $cursor]'"}
+                }
+            }
+            "\"" {
+                set complete {}
+                break
+            }
+            default {
+                lappend final $char
+            }
+        }
+        incr cursor
+    }
+
+    incr cursor
+    if {$partial ne {}} {
+        append partial [join $final ""]
+        list $partial "string"
+    } else {
+        list [join $final ""] "string"
+    }
+}
+
+Lexer method scancomment {} {
+    upvar 2 str str len len cursor cursor
+    set start $cursor
+    while {1} {
+        set char [string index $str $cursor]
+        if {$cursor > $len} {
+            set complete "\("
+            append partial [string range $str $start [expr {$cursor - 1}]]
+            return {}
+        }
+        if {$char eq "\("} {
+            incr nesting
+        } elseif {$char eq "\)"} {
+            incr nesting -1
+            if {$nesting == 0} {
+                set complete {}
+                break
+            }
+        }
+        incr cursor
+    }
+
+    incr cursor
+    set token [string range $str $start [expr {[incr cursor] - 2}]]
+    if {$partial ne {}} {set token [join [list $partial $token] " "]}
+    list $token comment
 }
