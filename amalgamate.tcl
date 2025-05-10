@@ -7,8 +7,8 @@ if {[dict exists $env JIMSH]} {
     set jimsh [exec {*}"which jimsh"]
 }
 
-if {$argc < 2} {
-    puts stderr "usage: $argv0 outfile infiles..."
+if {$argc != 2} {
+    puts stderr "usage: $argv0 outfile infile"
     exit 1
 }
 
@@ -28,12 +28,10 @@ proc process {outfp path} {
 }
 
 set outfile [lindex $argv 0]
-set infiles [lrange $argv 1 end]
+set infile [lindex $argv 1]
 
 set outfp [open $outfile w]
-$outfp puts "#!$jimsh\n"
 
-foreach infile $infiles {
-    process $outfp $infile
-}
+$outfp puts "#!$jimsh\n"
+process $outfp $infile
 $outfp close
