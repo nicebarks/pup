@@ -5,7 +5,11 @@ class Lexer {
     nesting 0
     partial {}
     complete {}
+    comments 0
 }
+
+Lexer method scancomments {} {set comments 1}
+Lexer method skipcomments {} {set comments 0}
 
 Lexer method finish {} {
     set tk $tokens
@@ -160,7 +164,9 @@ Lexer method scanstring {} {
                     "r"  { lappend final "\r" }
                     "t"  { lappend final "\t" }
                     "v"  { lappend final "\v" }
-                    default {error "unknown escape sequence '\\[string index $str $cursor]'"}
+                    default {
+                        error "unknown escape sequence '\\[string index $str $cursor]'"
+                    }
                 }
             }
             "\"" {
@@ -190,7 +196,9 @@ Lexer method scancomment {} {
         set char [string index $str $cursor]
         if {$cursor > $len} {
             set complete "\("
-            append partial [string range $str $start [expr {$cursor - 1}]]
+            if {$comments} {
+                append partial [string range $str $start [expr {$cursor - 1}]]
+            }
             return {}
         }
         if {$char eq "\("} {
@@ -206,7 +214,12 @@ Lexer method scancomment {} {
     }
 
     incr cursor
-    set token [string range $str $start [expr {[incr cursor] - 2}]]
-    if {$partial ne {}} {set token [join [list $partial $token] " "]}
-    list $token comment
+
+    if {$comments} {
+        set token [string range $str $start [expr {[incr cursor] - 2}]]
+        if {$partial ne {}} {set token [join [list $partial $token] " "]}
+        list $token comment
+    } else {
+        return {}
+    }
 }

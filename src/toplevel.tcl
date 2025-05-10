@@ -5,6 +5,7 @@ source lexer.tcl
 
 set stack {}
 set lexer [Lexer]
+$lexer skipcomments
 
 if {$argc >= 1} {
     set filename [lindex $argv 0]
@@ -13,14 +14,12 @@ if {$argc >= 1} {
     while {1} {
         while {1} {
             if {[$fp gets data] < 0} {exit 0}
-            append data "\n"
-            set char [$lexer scan $data]
-            if {$char eq {}} {
-                break
-            }
+            if {[string match "#!*" $data]} {continue}
+            if {[$lexer scan "$data\n"] eq {}} {break}
         }
         interpret stack [$lexer finish]
     }
+
     $fp close
 } else {
     puts "the pup is here! :o3"

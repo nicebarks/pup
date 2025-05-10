@@ -111,6 +111,8 @@ proc interpret {stackVar tokens} {
 
         switch $kind {
             comment {
+                # lexer by default skips comments, but guard against a lexer
+                # that scans them
                 continue
             }
             word {
