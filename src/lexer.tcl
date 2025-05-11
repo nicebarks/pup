@@ -46,9 +46,9 @@ Lexer method scan {str} {
     
     while {$cursor <= $len} {
         if {[string is space [string index $str $cursor]]} {
-            set matches [regexp -inline -indices -start $cursor {[ \t\r\n+]} $str]
-            if {[set matchCount [llength $matches]] != 0} {
-                set end [lindex $matches [expr {$matchCount - 1}] 1]
+            set matches [regexp -inline -indices -start $cursor {[ \t\r\n]+} $str]
+            if {$matches ne {}} {
+                set end [lindex $matches end 1]
                 if {$end == $len} {
                     break
                 } else {
@@ -57,7 +57,7 @@ Lexer method scan {str} {
             }
         }
         set char [string index $str $cursor]
-        
+
         set scanner scanword
         switch -- $char {
             "\(" {
@@ -91,12 +91,12 @@ Lexer method scan {str} {
 Lexer method scanword {} {
     upvar 2 str str len len cursor cursor
     
-    set nextws [expr {$len + 1}]
-    set matches [regexp -inline -indices -start $cursor {[ \"\t\r\n\[\]]+} $str]
+    set nextws $len
+    set matches [regexp -inline -indices -start $cursor {[ \"\t\r\n\[\]\(\)]+} $str]
     if {[llength $matches] != 0} {
         set nextws [lindex $matches 0 0]
     }
-    set token [string range $str $cursor [expr {$nextws - 1}]]
+    set token [string range $str $cursor $nextws-1]
     set kind word
     if {[string is double $token]} {
         set kind number
@@ -116,7 +116,7 @@ Lexer method scanquotation {} {
         set char [string index $str $cursor]
         if {$cursor > $len} {
             set complete "\["
-            append partial [string range $str $start [expr {$cursor - 1}]]
+            append partial [string range $str $start $cursor-1]
             return {}
         }
         if {$char eq "\["} {
@@ -131,7 +131,8 @@ Lexer method scanquotation {} {
         incr cursor
     }
 
-    set token [string range $str $start [expr {[incr cursor] - 2}]]
+    set token [string range $str $start $cursor]
+    incr cursor
     if {$partial ne {}} {set token [join [list $partial $token] " "]}
     
     set l [[$self classname]]
@@ -197,7 +198,7 @@ Lexer method scancomment {} {
         if {$cursor > $len} {
             set complete "\("
             if {$comments} {
-                append partial [string range $str $start [expr {$cursor - 1}]]
+                append partial [string range $str $start $cursor-1]
             }
             return {}
         }
@@ -216,7 +217,7 @@ Lexer method scancomment {} {
     incr cursor
 
     if {$comments} {
-        set token [string range $str $start [expr {[incr cursor] - 2}]]
+        set token [string range $str $start $cursor-1]
         if {$partial ne {}} {set token [join [list $partial $token] " "]}
         list $token comment
     } else {
