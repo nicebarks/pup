@@ -1,10 +1,10 @@
 #!/usr/bin/env jimsh
 
 set jimsh ""
-if {[dict exists $env JIMSH]} {
-    set jimsh [dict get $env JIMSH]
-} else {
-    set jimsh [exec {*}"which jimsh"]
+try {
+    set jimsh [env JIMSH]
+} on {error} {} {
+    set jimsh [exec which jimsh]
 }
 
 if {$argc != 2} {
