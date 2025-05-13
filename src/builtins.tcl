@@ -137,7 +137,7 @@ builtin "call" {{quot quotation}} {} {
 
 builtin "1quotation" {a} {quot} {
     set quot [list [list $a] "quotation"]
-}   
+}
 
 builtin "curry" {obj {quot quotation}} {curry} {
     set curry [list [linsert $quot 0 $obj] "quotation"]
@@ -204,7 +204,7 @@ builtin "2bi" {x y {p quotation} {q quotation}} {} {
     interpret __stack $p
     push __stack $x
     push __stack $y
-    interpret __stack $q    
+    interpret __stack $q
 }
 builtin "3bi" {x y z {p quotation} {q quotation}} {} {
     push __stack $x
@@ -214,7 +214,7 @@ builtin "3bi" {x y z {p quotation} {q quotation}} {} {
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $q    
+    interpret __stack $q
 }
 
 builtin "tri" {x {p quotation} {q quotation} {r quotation}} {} {
