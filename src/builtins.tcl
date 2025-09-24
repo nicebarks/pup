@@ -124,7 +124,7 @@ builtin "!=" {a b} {c} {
 
 ## WORD OPERATIONS
 builtin "execute" {{word word}} {} {
-    dispatch __stack $word
+    dispatch __stack __callstack $word "(execute)"
 }
 builtin ">word" {{s string}} {w} {
     set w [list $s word]
@@ -132,7 +132,7 @@ builtin ">word" {{s string}} {w} {
 
 ## QUOTATION OPERATIONS
 builtin "call" {{quot quotation}} {} {
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(call)"
 }
 
 builtin "1quotation" {a} {quot} {
@@ -148,9 +148,6 @@ builtin "compose" {{quot1 quotation} {quot2 quotation}} {compose} {
 }
 
 ## QUOTATIONS AS LISTS
-builtin "append" {{a quotation} {b quotation}} {c} {
-    set c [list [list {*}$a {*}$b] "quotation"]
-}
 builtin "nth" {{i number} {v quotation}} {o} {
     if {$i > [llength $v]} {
         error "sequence index out of bounds"
@@ -177,179 +174,179 @@ builtin "4dip" {w x y z {quot quotation}} {w x y z} \
 
 builtin "keep" {x {quot quotation}} {x} {
     push __stack $x
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(keep)"
 }
 builtin "2keep" {x y {quot quotation}} {x y} {
     push __stack $x
     push __stack $y
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(2keep)"
 }
 
 builtin "3keep" {x y z {quot quotation}} {x y z} {
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(3keep)"
 }
 
 builtin "bi" {x {p quotation} {q quotation}} {} {
     push __stack $x
-    interpret __stack $p
+    interpret __stack $p "(bi)"
     push __stack $x
-    interpret __stack $q
+    interpret __stack $q "(bi)"
 }
 builtin "2bi" {x y {p quotation} {q quotation}} {} {
     push __stack $x
     push __stack $y
-    interpret __stack $p
+    interpret __stack $p "(2bi)"
     push __stack $x
     push __stack $y
-    interpret __stack $q
+    interpret __stack $q "(2bi)"
 }
 builtin "3bi" {x y z {p quotation} {q quotation}} {} {
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $p
+    interpret __stack $p "(3bi)"
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $q
+    interpret __stack $q "(3bi)"
 }
 
 builtin "tri" {x {p quotation} {q quotation} {r quotation}} {} {
     push __stack $x
-    interpret __stack $p
+    interpret __stack $p "(tri)"
     push __stack $x
-    interpret __stack $q
+    interpret __stack $q "(tri)"
     push __stack $x
-    interpret __stack $r
+    interpret __stack $r "(tri)"
 }
 builtin "2tri" {x y {p quotation} {q quotation} {r quotation}} {} {
     push __stack $x
     push __stack $y
-    interpret __stack $p
+    interpret __stack $p "(2tri)"
     push __stack $x
     push __stack $y
-    interpret __stack $q
+    interpret __stack $q "(2tri)"
     push __stack $x
     push __stack $y
-    interpret __stack $r
+    interpret __stack $r "(2tri)"
 }
 builtin "3tri" {x y z {p quotation} {q quotation} {r quotation}} {} {
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $p
+    interpret __stack $p "(3tri)"
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $q
+    interpret __stack $q "(3tri)"
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $r
+    interpret __stack $r "(3tri)"
 }
 
 builtin "bi*" {x y {p quotation} {q quotation}} {} {
     push __stack $x
-    interpret __stack $p
+    interpret __stack $p "(bi*)"
     push __stack $y
-    interpret __stack $q
+    interpret __stack $q "(bi*)"
 }
 builtin "2bi*" {w x y z {p quotation} {q quotation}} {} {
     push __stack $w
     push __stack $x
-    interpret __stack $p
+    interpret __stack $p "(2bi*)"
     push __stack $y
     push __stack $z
-    interpret __stack $q
+    interpret __stack $q "(2bi*)"
 }
 
 builtin "tri*" {x y z {p quotation} {q quotation} {r quotation}} {} {
     push __stack $x
-    interpret __stack $p
+    interpret __stack $p "(tri*)"
     push __stack $y
-    interpret __stack $q
+    interpret __stack $q "(tri*)"
     push __stack $z
-    interpret __stack $r
+    interpret __stack $r "(tri*)"
 }
 builtin "2tri*" {u v w x y z {p quotation} {q quotation} {r quotation}} {} {
     push __stack $u
     push __stack $v
-    interpret __stack $p
+    interpret __stack $p "(2tri*)"
     push __stack $w
     push __stack $x
-    interpret __stack $q
+    interpret __stack $q "(2tri*)"
     push __stack $y
     push __stack $z
-    interpret __stack $r
+    interpret __stack $r "(2tri*)"
 }
 
 builtin "bi@" {x y {quot quotation}} {} {
     push __stack $x
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(bi@)"
     push __stack $y
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(bi@)"
 }
 builtin "2bi@" {w x y z {quot quotation}} {} {
     push __stack $w
     push __stack $x
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(2bi@)"
     push __stack $y
     push __stack $z
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(2bi@)"
 }
 
 builtin "tri@" {x y z {quot quotation}} {} {
     push __stack $x
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(tri@)"
     push __stack $y
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(tri@)"
     push __stack $z
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(tri@)"
 }
 builtin "2tri@" {u v w x y z {quot quotation}} {} {
     push __stack $u
     push __stack $v
     push __stack $w
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(2tri@)"
     push __stack $x
     push __stack $y
     push __stack $z
-    interpret __stack $quot
+    interpret __stack __callstack $quot "(2tri@)"
 }
 
 ## CONTROL FLOW
-builtin "if" {{true quotation} {false quotation} {bool number}} {} {
+builtin "if" {{true quotation} {false quotation} {bool boolean}} {} {
     if $bool {
-        interpret __stack $true
+        interpret __stack __callstack $true "(if true)"
     } else {
-        interpret __stack $false
+        interpret __stack __callstack $false "(if false)"
     }
 }
 builtin "each" {{lst quotation} {quot quotation}} {} {
     foreach obj $lst {
         push __stack $obj
-        interpret __stack $quot
+        interpret __stack __callstack $quot "(each)"
     }
 }
 builtin "each-index" {{lst quotation} {quot quotation}} {} {
     for {set i 0} {$i < [llength $lst]} {incr i} {
         push __stack [lindex $lst $i]
         push __stack [list $i "number"]
-        interpret __stack $quot
+        interpret __stack __callstack $quot "(each-index)"
     }
 }
 builtin "times" {{quot quotation} {times number}} {} {
     for {set i 0} {$i < $times} {incr i} {
-        interpret __stack $quot
+        interpret __stack __callstack $quot "(times)"
     }
 }
 builtin "each-integer" {{quot quotation} {times number}} {} {
     for {set i 0} {$i < $times} {incr i} {
         push __stack [list $i "number"]
-        interpret __stack $quot
+        interpret __stack __callstack $quot "(each-integer)"
     }
 }
 
@@ -376,18 +373,18 @@ builtin ".s" {} {} {
 builtin ".words" {} {} {
     global builtins
     global dictionary
-    puts -nonewline "builtins: "
+    puts "builtins: "
     dict for {k _} $builtins {
         puts -nonewline "$k "
     }
-    puts ""
     if {$dictionary ne {}} {
-        puts -nonewline "user defined words: "
+        puts "\n"
+        puts "user defined words: "
         dict for {k _} $dictionary {
             puts -nonewline "$k "
         }
-        puts ""
     }
+    puts ""
 }
 
 ## etc.
@@ -402,7 +399,7 @@ builtin "argv" {} {q} {
 
 builtin "parse" {{s string}} {q} {
     set lx [Lexer]
-    $lx scan $s
+    $lx scan "$s\n"
     set res [$lx finish]
     if {[llength $res] == 1} {
         set q [lindex $res 0]

@@ -4,12 +4,18 @@ source interp.tcl
 source lexer.tcl
 
 set stack {}
+set callstack {}
 set lexer [Lexer]
 $lexer skipcomments
 
 if {$argc >= 1} {
     set filename [lindex $argv 0]
-    set fp [open $filename r]
+    set fp {}
+    if {$filename ne "-"} {
+        set fp [open $filename r]
+    } else {
+        set fp stdin
+    }
 
     while {1} {
         while {1} {
@@ -17,7 +23,7 @@ if {$argc >= 1} {
             if {[string match "#!*" $data]} {continue}
             if {[$lexer scan "$data\n"] eq {}} {break}
         }
-        interpret stack [$lexer finish]
+        interpret stack callstack [$lexer finish] "<toplevel>"
     }
 
     $fp close
@@ -51,7 +57,7 @@ if {$argc >= 1} {
         history add $cmd
 		history save $histfile
         try {
-            interpret stack [$lexer finish]
+            interpret stack callstack [$lexer finish] "<toplevel>"
         } on {error} {result} {
             puts "! $result"
         }

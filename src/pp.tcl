@@ -12,8 +12,8 @@ proc escape {str} {
 }
 
 proc pp {obj {newline {}}} {
-    set value [valueof $obj]
-    switch [typeof $obj] {
+    set value [lindex $obj 0]
+    switch [lindex $obj 1] {
         t {
             puts {*}$newline "t"
         }

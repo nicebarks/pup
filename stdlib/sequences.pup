@@ -1,6 +1,0 @@
-( * iota ( a b -- quot )
-    Return a quotation consisting of the integers *a* to *b*, exclusive. )
-
-[over - dup
- unbury [+] curry
- bury [each-integer] dip >quotation] "iota" define

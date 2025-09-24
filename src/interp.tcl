@@ -47,11 +47,12 @@ proc pop {listvar elemvar} {
 }
 
 ## INTERPRETER
-proc dispatch {__varName __word} {
+proc dispatch {__varName __csName __word} {
     # Everything is prefixed with two underscores to avoid name clashing with
     # the built-in's arguments, since they run in the same scope and everything.
 
     upvar $__varName __stack
+    upvar $__csName __callstack
     upvar #1 builtins __builtins
 
     set __builtin [dict get $__builtins $__word]
@@ -101,27 +102,39 @@ proc dispatch {__varName __word} {
     }
 }
 
-proc interpret {stackVar tokens} {
-    upvar $stackVar stack
+proc interpret {stackVar callstackVar tokens {frame {}}} {
+    upvar $stackVar stack $callstackVar callstack
     global builtins dictionary
-    
-    foreach token $tokens {
-        set lexeme [lindex $token 0]
-        set kind   [lindex $token 1]
 
+    if {$frame ne {}} {
+        push callstack [list $frame 0]
+    }
+
+    for {set i 0} {$i < [llength $tokens]} {incr i} {
+        set token [lindex $tokens $i]
+        set lexeme [lindex $token 0]
+        set kind  [lindex $token 1]
+
+        lset callstack 0 1 $i
         switch $kind {
-            comment {
-                # lexer by default skips comments, but guard against a lexer
-                # that scans them
-                continue
-            }
             word {
                 if {[dict exists $builtins $lexeme]} {
-                    dispatch stack $lexeme
+                    push callstack [list "<builtin $lexeme>" 0]
+                    try {
+                        dispatch stack callstack $lexeme
+                    } finally {
+                        pop callstack frame
+                    }
                 } elseif {[dict exists $dictionary $lexeme]} {
                     set value [dict get $dictionary $lexeme value]
                     if {[dict get $dictionary $lexeme callable]} {
-                        interpret stack $value
+                        push callstack [list $lexeme 0]
+                        try {
+                            interpret stack callstack $value
+                        } on {error} {e} {
+                            pop callstack frame
+                            error $e
+                        }
                     } else {
                         push stack $value
                     }
@@ -129,10 +142,13 @@ proc interpret {stackVar tokens} {
                     puts "? $lexeme"
                 }
             }
-            default {
-                push stack $token
-            }
+            comment {continue}
+            default {push stack $token}
         }
+    }
+
+    if {$frame ne {}} {
+        pop callstack frame
     }
 }
 

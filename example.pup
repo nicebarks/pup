@@ -1,0 +1,6 @@
+[1 swap [*] each] "product" define
+[0 swap [+] each] "sum" define
+[0 ==] "zero?" define
+[2 mod zero?] "even?" define
+
+[1 2 3] sum even? .
